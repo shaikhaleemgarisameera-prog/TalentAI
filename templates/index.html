@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}TalentAI — Event-Driven Talent Extraction Pipeline{% endblock %}
+
+{% block content %}
+{% if error_code %}
+  <div class="card">
+    <h1>Error {{ error_code }}</h1>
+    <p class="text-muted">{{ error_message or "An unexpected error occurred." }}</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Return Home</a>
+  </div>
+{% else %}
+  <section class="card" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #ffffff; border: none;">
+    <div style="max-width: 780px;">
+      <span class="badge" style="background: rgba(255,255,255,0.16); color: #e2e8f0; margin-bottom: 0.75rem;">
+        Real-Time Resume Parsing &amp; Scoring
+      </span>
+      <h1 style="margin: 0 0 0.75rem 0; font-size: 2rem; line-height: 1.2;">
+        TalentAI: Event-Driven Talent Extraction Pipeline
+      </h1>
+      <p style="color: #cbd5e1; font-size: 1.04rem; margin-bottom: 1.4rem;">
+        Upload PDF, DOCX, or plain-text resumes to trigger an automated AWS pipeline that stores artifacts in Amazon S3,
+        extracts text via PyPDF2 &amp; python-docx, identifies candidate entities across a 24-skill technical vocabulary,
+        computes a dynamic 4-dimension Talent Score, persists analytics in DynamoDB, and broadcasts alerts through Amazon SNS.
+      </p>
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="{{ url_for('register') }}" class="btn btn-primary">Create Standard Account</a>
+        <a href="{{ url_for('login') }}" class="btn btn-secondary">Sign In</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-3">
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">1. Multi-Format Extraction</h2>
+      <p class="text-muted" style="margin-bottom:0;">
+        Accepts <strong>PDF</strong> (<code>PyPDF2</code>), <strong>DOCX</strong> (<code>python-docx</code>), and <strong>TXT</strong>
+        resumes with signature verification and encrypted storage in Amazon S3.
+      </p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">2. Regex NLP &amp; 24-Skill Engine</h2>
+      <p class="text-muted" style="margin-bottom:0;">
+        Extracts candidate name, email, phone number, sections, and technical proficiencies from a curated 24-skill vocabulary in real time.
+      </p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.1rem;">3. 4-Dimension Talent Scoring</h2>
+      <p class="text-muted" style="margin-bottom:0;">
+        Evaluates every resume on <strong>Impact</strong>, <strong>Brevity</strong>, <strong>Style</strong>, and <strong>Soft Skills</strong>
+        (0&ndash;100) with actionable improvement recommendations.
+      </p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="flex-between" style="margin-bottom: 0.75rem;">
+      <h2 style="margin: 0; font-size: 1.15rem;">24-Skill Technical Vocabulary</h2>
+      <span class="text-muted" style="font-size: 0.85rem;">Role-Based Access: Standard Users &amp; HR Admins</span>
+    </div>
+    <div>
+      {% for skill in skill_vocabulary %}
+        <span class="badge badge-blue">{{ skill }}</span>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

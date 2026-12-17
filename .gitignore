@@ -1,0 +1,22 @@
+# Python virtual environments & bytecode
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Secrets & local environment files
+.env
+*.env
+*.pem
+*.key
+
+# Local uploads, test outputs, logs, and OS artifacts
+uploads/
+tmp/
+*.log
+*.csv
+.DS_Store
+Thumbs.db
+.pytest_cache/

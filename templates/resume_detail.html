@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ resume.candidate_name }} — Resume Analysis — TalentAI{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">{{ resume.candidate_name }}</h1>
+    <p class="text-muted" style="margin: 0.2rem 0 0 0;">
+      Resume ID: <code>{{ resume.resume_id }}</code> &middot; {{ resume.original_filename }} ({{ resume.file_type }})
+    </p>
+  </div>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <a href="{{ url_for('download_resume', resume_id=resume.resume_id) }}" class="btn btn-accent">Download Original (S3)</a>
+    <a href="{{ url_for('admin_dashboard' if current_user.role == 'hr_admin' else 'dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+    <form method="post" action="{{ url_for('delete_resume', resume_id=resume.resume_id) }}" onsubmit="return confirm('Delete this resume from S3 and DynamoDB?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 style="margin-top:0; font-size:1.15rem;">Extracted Candidate Profile</h2>
+    <table>
+      <tbody>
+        <tr><th>Candidate Name</th><td>{{ resume.candidate_name }}</td></tr>
+        <tr><th>Email</th><td>{{ resume.candidate_email }}</td></tr>
+        <tr><th>Phone</th><td>{{ resume.candidate_phone }}</td></tr>
+        <tr><th>Uploaded By</th><td>{{ resume.uploaded_by_email }}</td></tr>
+        <tr><th>Word Count</th><td>{{ resume.word_count }} words ({{ resume.metric_count }} metrics, {{ resume.action_verb_count }} action verbs)</td></tr>
+        <tr><th>Detected Sections</th><td>{{ (resume.sections_detected or [])|join(', ') or 'None detected' }}</td></tr>
+        <tr><th>SNS Notification</th><td><span class="badge {{ 'badge-green' if resume.sns_status == 'PUBLISHED' else '' }}">{{ resume.sns_status }}</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="flex-between">
+      <h2 style="margin-top:0; font-size:1.15rem;">Dynamic Talent Score</h2>
+      <span class="badge {{ 'badge-green' if resume.overall_score >= high_score_threshold else ('badge-amber' if resume.overall_score >= 50 else 'badge-red') }}" style="font-size:1rem; padding:0.35rem 0.8rem;">
+        {{ resume.overall_score }} / 100
+      </span>
+    </div>
+
+    {% set dims = [
+      ('Impact (Action Verbs & Metrics)', resume.impact_score),
+      ('Brevity (Word Count & Density)', resume.brevity_score),
+      ('Style (Sections & Formatting)', resume.style_score),
+      ('Soft Skills Signals', resume.soft_skills_score)
+    ] %}
+    {% for label, val in dims %}
+      <div style="margin-bottom: 0.9rem;">
+        <div class="flex-between" style="font-size: 0.88rem;">
+          <strong>{{ label }}</strong>
+          <span>{{ val }} / 25</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {{ ((val or 0) * 4) }}%;"></div>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 style="margin-top:0; font-size:1.15rem;">
+      Technical Skills Matched ({{ resume.skill_count or 0 }} / 24)
+    </h2>
+    <div style="margin-bottom: 1rem;">
+      {% if resume.skills %}
+        {% for sk in resume.skills %}
+          <span class="badge badge-blue">{{ sk }}</span>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted">No skills from the 24-skill vocabulary were matched.</p>
+      {% endif %}
+    </div>
+
+    <h3 style="font-size: 0.98rem;">Soft Skills Identified</h3>
+    <div>
+      {% if resume.soft_skills_detected %}
+        {% for ssk in resume.soft_skills_detected %}
+          <span class="badge badge-green">{{ ssk }}</span>
+        {% endfor %}
+      {% else %}
+        <span class="text-muted" style="font-size:0.88rem;">No explicit soft-skill phrases detected.</span>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0; font-size:1.15rem;">Actionable Recommendations</h2>
+    <ul style="padding-left: 1.2rem; margin: 0;">
+      {% for rec in (resume.recommendations or []) %}
+        <li style="margin-bottom: 0.45rem;">{{ rec }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.15rem;">Event-Driven Pipeline Audit Log (DynamoDB)</h2>
+  {% if events %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>Status</th>
+            <th>Detail</th>
+            <th>Event ID</th>
+            <th>Timestamp (UTC)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+            <tr>
+              <td><code>{{ ev.stage }}</code></td>
+              <td>
+                <span class="badge {{ 'badge-green' if ev.status == 'COMPLETED' else ('badge-amber' if ev.status == 'WARNING' else 'badge-red') }}">
+                  {{ ev.status }}
+                </span>
+              </td>
+              <td>{{ ev.detail }}</td>
+              <td><code>{{ ev.event_id }}</code></td>
+              <td class="text-muted" style="font-size:0.82rem;">{{ ev.created_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No pipeline events recorded for this resume.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.15rem;">Extracted Text Preview</h2>
+  <pre style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:1rem; white-space:pre-wrap; font-size:0.84rem; max-height:320px; overflow:auto;">{{ resume.text_preview or 'No text extracted.' }}</pre>
+</section>
+{% endblock %}

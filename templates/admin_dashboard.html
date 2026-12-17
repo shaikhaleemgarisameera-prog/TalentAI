@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}HR Admin Pipeline Dashboard — TalentAI{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">HR Admin Pipeline Dashboard</h1>
+    <p class="text-muted" style="margin: 0.25rem 0 0 0;">
+      Full visibility across all uploaded candidate resumes, talent scores, skill trends, and CSV reporting.
+    </p>
+  </div>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <a href="{{ url_for('upload_resume') }}" class="btn btn-primary">+ Upload Resume</a>
+    <a href="{{ url_for('export_pipeline_csv', q=filters.q, skill=filters.skill, file_type=filters.file_type, min_score=filters.min_score) }}" class="btn btn-accent">
+      Export Filtered CSV
+    </a>
+  </div>
+</div>
+
+<section class="grid-4" style="margin-bottom: 1.5rem;">
+  <div class="stat-card">
+    <div class="stat-label">Total Resumes</div>
+    <div class="stat-value">{{ total_count }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Showing (Filtered)</div>
+    <div class="stat-value">{{ filtered_count }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Pipeline Avg Score</div>
+    <div class="stat-value">{{ avg_score }}<span style="font-size:1rem; color:var(--muted);">/100</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">High-Priority (&ge;{{ high_score_threshold }})</div>
+    <div class="stat-value">{{ high_score_count }}</div>
+  </div>
+</section>
+
+{% if top_skills %}
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.1rem;">Top Technical Skills Across Pipeline</h2>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+    {% for skill_name, count in top_skills %}
+      <span class="badge badge-blue" style="font-size:0.84rem; padding:0.3rem 0.7rem;">
+        {{ skill_name }}: <strong>{{ count }}</strong>
+      </span>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.1rem;">Filter Candidates</h2>
+  <form method="get" action="{{ url_for('admin_dashboard') }}" class="grid-4" style="align-items:end;">
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="q">Search (Name, Email, Skill, File)</label>
+      <input type="text" id="q" name="q" value="{{ filters.q }}" placeholder="e.g. Python, Priya, resume.pdf" />
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="skill">Technical Skill</label>
+      <select id="skill" name="skill">
+        <option value="">All 24 Skills</option>
+        {% for sk in skill_vocabulary %}
+          <option value="{{ sk }}" {{ 'selected' if filters.skill == sk else '' }}>{{ sk }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="file_type">File Format</label>
+      <select id="file_type" name="file_type">
+        <option value="">All Formats</option>
+        <option value="PDF" {{ 'selected' if filters.file_type == 'PDF' else '' }}>PDF</option>
+        <option value="DOCX" {{ 'selected' if filters.file_type == 'DOCX' else '' }}>DOCX</option>
+        <option value="TXT" {{ 'selected' if filters.file_type == 'TXT' else '' }}>TXT</option>
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="min_score">Minimum Score (0&ndash;100)</label>
+      <div style="display:flex; gap:0.5rem;">
+        <input type="number" id="min_score" name="min_score" min="0" max="100" value="{{ filters.min_score }}" placeholder="0" />
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Reset</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.15rem;">Candidate Pipeline Records</h2>
+  {% if resumes %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>Submitted By</th>
+            <th>Overall Score</th>
+            <th>Subscores (I / B / St / So)</th>
+            <th>Matched Skills</th>
+            <th>Format</th>
+            <th>Created (UTC)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in resumes %}
+            <tr>
+              <td>
+                <strong>{{ r.candidate_name }}</strong><br />
+                <span class="text-muted" style="font-size:0.8rem;">{{ r.candidate_email }}</span><br />
+                <span class="text-muted" style="font-size:0.8rem;">{{ r.candidate_phone }}</span>
+              </td>
+              <td class="text-muted" style="font-size:0.84rem;">{{ r.uploaded_by_email }}</td>
+              <td>
+                {% set sc = r.overall_score or 0 %}
+                <span class="badge {{ 'badge-green' if sc >= high_score_threshold else ('badge-amber' if sc >= 50 else 'badge-red') }}">
+                  {{ sc }} / 100
+                </span>
+              </td>
+              <td style="font-size:0.84rem;">
+                {{ r.impact_score }} / {{ r.brevity_score }} / {{ r.style_score }} / {{ r.soft_skills_score }}
+              </td>
+              <td>
+                {% for sk in (r.skills or [])[:4] %}
+                  <span class="badge badge-blue">{{ sk }}</span>
+                {% endfor %}
+                {% if (r.skills or [])|length > 4 %}
+                  <span class="text-muted" style="font-size:0.78rem;">+{{ (r.skills|length) - 4 }}</span>
+                {% endif %}
+              </td>
+              <td><span class="badge">{{ r.file_type }}</span></td>
+              <td class="text-muted" style="font-size:0.8rem;">{{ r.created_at }}</td>
+              <td>
+                <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                  <a href="{{ url_for('resume_detail', resume_id=r.resume_id) }}" class="btn btn-secondary btn-sm">View</a>
+                  <form method="post" action="{{ url_for('delete_resume', resume_id=r.resume_id) }}" onsubmit="return confirm('Delete this resume from S3 and DynamoDB?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No candidate resumes match the active filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

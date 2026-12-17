@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume — TalentAI{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <h1 style="margin-top: 0; font-size: 1.45rem;">Upload Resume to Pipeline</h1>
+    <p class="text-muted" style="font-size: 0.92rem;">
+      Upload one or multiple <strong>PDF</strong>, <strong>DOCX</strong>, or <strong>TXT</strong> resumes (max 5 MB per file). Submitting immediately triggers
+      S3 archival, text extraction, regex NLP entity parsing, 4-dimension scoring, DynamoDB persistence, and SNS notification.
+    </p>
+
+    <form method="post" action="{{ url_for('upload_resume') }}" enctype="multipart/form-data" id="uploadForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-group">
+        <label for="resume_file">Select Resume File(s) (.pdf, .docx, .txt)</label>
+        <input
+          type="file"
+          id="resume_file"
+          name="resume_file"
+          accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+          multiple
+          required
+          style="padding: 0.75rem; border: 2px dashed #94a3b8; border-radius: 10px; background: #f8fafc; width: 100%;"
+        />
+        <div id="filePreview" class="text-muted" style="font-size: 0.85rem; margin-top: 0.45rem;"></div>
+      </div>
+      <div style="display:flex; gap:0.75rem; align-items:center;">
+        <button type="submit" class="btn btn-primary" id="submitBtn">Run Extraction Pipeline</button>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top: 0; font-size: 1.15rem;">Event-Driven Pipeline Stages</h2>
+    <ol style="padding-left: 1.25rem; color: var(--muted); font-size: 0.92rem;">
+      <li><strong>S3_OBJECT_STORED:</strong> Validates file signature and uploads raw resume with AES-256 encryption.</li>
+      <li><strong>TEXT_EXTRACTED:</strong> Extracts text via <code>PyPDF2</code>, <code>python-docx</code>, or UTF-8 decoding.</li>
+      <li><strong>NLP_ENTITIES_PARSED:</strong> Regex NLP identifies candidate name, email, phone, and skills from the 24-skill vocabulary.</li>
+      <li><strong>TALENT_SCORED:</strong> Computes Impact, Brevity, Style, and Soft Skills (0&ndash;25 each; 0&ndash;100 total) and saves to DynamoDB.</li>
+      <li><strong>SNS_EVENT_PUBLISHED:</strong> Emits sanitized scoring summary to the Amazon SNS topic for HR Admins.</li>
+    </ol>
+
+    <h3 style="font-size: 0.98rem; margin-top: 1.25rem;">Tracked 24-Skill Vocabulary</h3>
+    <div>
+      {% for skill in skill_vocabulary %}
+        <span class="badge badge-blue">{{ skill }}</span>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const fileInput = document.getElementById("resume_file");
+    const preview = document.getElementById("filePreview");
+    const form = document.getElementById("uploadForm");
+    const submitBtn = document.getElementById("submitBtn");
+
+    fileInput.addEventListener("change", function () {
+      if (this.files && this.files.length > 0) {
+        const items = Array.from(this.files).map(function (f) {
+          return f.name + " (" + (f.size / 1024).toFixed(1) + " KB)";
+        });
+        preview.textContent = "Selected " + this.files.length + " file(s): " + items.join(", ");
+      } else {
+        preview.textContent = "";
+      }
+    });
+
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Processing Pipeline...";
+    });
+  })();
+</script>
+{% endblock %}

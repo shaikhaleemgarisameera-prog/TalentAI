@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}My Resumes — TalentAI{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">My Resume Pipeline</h1>
+    <p class="text-muted" style="margin: 0.25rem 0 0 0;">
+      Manage your uploaded resumes, inspect extracted skills, and track dynamic talent scores.
+    </p>
+  </div>
+  <a href="{{ url_for('upload_resume') }}" class="btn btn-primary">+ Upload Resume</a>
+</div>
+
+<section class="grid-3" style="margin-bottom: 1.5rem;">
+  <div class="stat-card">
+    <div class="stat-label">My Uploaded Resumes</div>
+    <div class="stat-value">{{ resumes|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Average Talent Score</div>
+    <div class="stat-value">{{ avg_score }}<span style="font-size:1rem; color:var(--muted);">/100</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Highest Score</div>
+    <div class="stat-value">{{ top_score }}<span style="font-size:1rem; color:var(--muted);">/100</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top: 0; font-size: 1.15rem;">Your Processed Resumes</h2>
+  {% if resumes %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>File</th>
+            <th>Talent Score</th>
+            <th>Matched Skills</th>
+            <th>SNS Event</th>
+            <th>Uploaded (UTC)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in resumes %}
+            <tr>
+              <td>
+                <strong>{{ r.candidate_name }}</strong><br />
+                <span class="text-muted" style="font-size: 0.82rem;">{{ r.candidate_email }}</span>
+              </td>
+              <td>
+                <span class="badge">{{ r.file_type }}</span><br />
+                <span class="text-muted" style="font-size: 0.82rem;">{{ r.original_filename }}</span>
+              </td>
+              <td>
+                {% set sc = r.overall_score or 0 %}
+                <span class="badge {{ 'badge-green' if sc >= high_score_threshold else ('badge-amber' if sc >= 50 else 'badge-red') }}">
+                  {{ sc }} / 100
+                </span>
+                <div class="text-muted" style="font-size: 0.78rem; margin-top: 0.2rem;">
+                  I:{{ r.impact_score }} &middot; B:{{ r.brevity_score }} &middot; St:{{ r.style_score }} &middot; So:{{ r.soft_skills_score }}
+                </div>
+              </td>
+              <td>
+                {% for sk in (r.skills or [])[:5] %}
+                  <span class="badge badge-blue">{{ sk }}</span>
+                {% endfor %}
+                {% if (r.skills or [])|length > 5 %}
+                  <span class="text-muted" style="font-size: 0.78rem;">+{{ (r.skills|length) - 5 }} more</span>
+                {% elif not r.skills %}
+                  <span class="text-muted" style="font-size: 0.82rem;">None matched</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {{ 'badge-green' if r.sns_status == 'PUBLISHED' else ('badge-red' if r.sns_status == 'FAILED' else '') }}">
+                  {{ r.sns_status }}
+                </span>
+              </td>
+              <td class="text-muted" style="font-size: 0.82rem;">{{ r.created_at }}</td>
+              <td>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <a href="{{ url_for('resume_detail', resume_id=r.resume_id) }}" class="btn btn-secondary btn-sm">Details</a>
+                  <form method="post" action="{{ url_for('delete_resume', resume_id=r.resume_id) }}" onsubmit="return confirm('Delete this resume from S3 and DynamoDB?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">You have not uploaded any resumes yet. Click <strong>Upload Resume</strong> to trigger the pipeline.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TalentAIS3ResumeBucketAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::talentai-resumes-<YOUR_UNIQUE_SUFFIX>",
+        "arn:aws:s3:::talentai-resumes-<YOUR_UNIQUE_SUFFIX>/*"
+      ]
+    },
+    {
+      "Sid": "TalentAIDynamoDBAccess",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:DescribeTable"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:<YOUR_AWS_ACCOUNT_ID>:table/TalentAI_Users",
+        "arn:aws:dynamodb:us-east-1:<YOUR_AWS_ACCOUNT_ID>:table/TalentAI_Users/index/*",
+        "arn:aws:dynamodb:us-east-1:<YOUR_AWS_ACCOUNT_ID>:table/TalentAI_Resumes",
+        "arn:aws:dynamodb:us-east-1:<YOUR_AWS_ACCOUNT_ID>:table/TalentAI_Resumes/index/*",
+        "arn:aws:dynamodb:us-east-1:<YOUR_AWS_ACCOUNT_ID>:table/TalentAI_PipelineEvents"
+      ]
+    },
+    {
+      "Sid": "TalentAISNSNotificationPublish",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish",
+        "sns:GetTopicAttributes"
+      ],
+      "Resource": "arn:aws:sns:us-east-1:<YOUR_AWS_ACCOUNT_ID>:TalentAI-Pipeline-Events"
+    }
+  ]
+}
